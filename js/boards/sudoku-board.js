@@ -58,7 +58,8 @@ export class SudokuBoard {
     const notes = document.createElement("button");
     notes.type = "button";
     notes.className = "key wide";
-    notes.textContent = "Notes";
+    notes.textContent = "✎ Notes";
+    notes.title = "Noter des chiffres possibles (touche N)";
     notes.addEventListener("click", () => { this.notesMode = !this.notesMode; this.render(); });
     const erase = document.createElement("button");
     erase.type = "button";

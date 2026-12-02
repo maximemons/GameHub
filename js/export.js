@@ -14,6 +14,17 @@ const DARK = "#2B3040";
 const SOFT = "#E9ECF4";
 const FONT = "Helvetica, Arial, sans-serif";
 
+/* Petits chiffres notés (bits 1..9) dans une case, en 3×3. */
+function noteDigits(x, y, cs, mask) {
+  let out = "";
+  for (let d = 1; d <= 9; d++) {
+    if (!(mask & (1 << d))) continue;
+    const col = (d - 1) % 3, row = Math.floor((d - 1) / 3);
+    out += text(x + (col + 0.5) * (cs / 3), y + (row + 0.5) * (cs / 3) + 3.5, d, { size: 10, fill: MUTED, anchor: "middle" });
+  }
+  return out;
+}
+
 export const GAME_NAMES = { sudoku: "Sudoku", kakuro: "Kakuro", logigramme: "Logigramme", "mots-fleches": "Mots fléchés" };
 const GAME_COLORS = { sudoku: "#3550E6", kakuro: "#C46A00", logigramme: "#12805A", "mots-fleches": "#C0367A" };
 const MODE_NAMES = { blank: "Grille vierge", progress: "Ma partie", solution: "Solution" };
@@ -70,6 +81,7 @@ function sudokuSVG(p, prog, mode) {
     const r = (i / 9) | 0, c = i % 9;
     const given = p.puzzle[i];
     const v = given || (mode === "solution" ? p.solution[i] : mode === "progress" ? prog?.values?.[i] || 0 : 0);
+    if (!v && mode === "progress" && prog?.notes?.[i]) out += noteDigits(c * cs, r * cs, cs, prog.notes[i]);
     if (!v) continue;
     out += text(c * cs + cs / 2, r * cs + cs / 2 + 8, v, { size: 24, weight: given ? 700 : 500, fill: given ? INK : FILL, anchor: "middle" });
   }
@@ -102,6 +114,7 @@ function kakuroSVG(p, prog, mode) {
         const given = cell.given;
         const v = given || (mode === "solution" ? p.solution[r][c] : mode === "progress" ? prog?.values?.[r]?.[c] || 0 : 0);
         if (v) out += text(x + cs / 2, y + cs / 2 + 8, v, { size: 22, weight: given ? 700 : 500, fill: given ? INK : FILL, anchor: "middle" });
+        else if (mode === "progress" && prog?.notes?.[r]?.[c]) out += noteDigits(x, y, cs, prog.notes[r][c]);
       }
     })
   );
@@ -217,6 +230,11 @@ function motsSVG(p, prog, mode) {
       } else {
         const v = cell.given ? cell.sol : mode === "solution" ? cell.sol : mode === "progress" ? prog?.values?.[r]?.[c] || "" : "";
         if (v) out += text(x + cs / 2, y + cs / 2 + 8, v, { size: 22, weight: cell.given ? 700 : 500, fill: cell.given ? INK : FILL, anchor: "middle" });
+        else if (mode === "progress" && prog?.notes?.[r]?.[c]) {
+          const n = prog.notes[r][c];
+          [n.slice(0, 3), n.slice(3)].filter(Boolean).forEach((line, li) =>
+            (out += text(x + cs / 2, y + 16 + li * 12, line.split("").join(" "), { size: 10, fill: MUTED, anchor: "middle" })));
+        }
       }
     })
   );

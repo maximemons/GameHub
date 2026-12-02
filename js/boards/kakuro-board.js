@@ -25,6 +25,8 @@ export class KakuroBoard {
     const S = puzzle.size;
     this.values = progress?.values?.map((r) => r.slice()) ||
       puzzle.grid.map((row) => row.map((cell) => (cell.t === "cell" && cell.given) || 0));
+    this.notes = progress?.notes?.map((r) => r.slice()) || puzzle.grid.map((row) => row.map(() => 0));
+    this.notesMode = false;
     this.locked = new Set(progress?.locked || []);
     puzzle.grid.forEach((row, r) => row.forEach((cell, c) => cell.given && this.locked.add(`${r},${c}`)));
     // Suites par case
@@ -38,7 +40,7 @@ export class KakuroBoard {
   }
 
   progress() {
-    return { values: this.values, locked: [...this.locked] };
+    return { values: this.values, notes: this.notes, locked: [...this.locked] };
   }
 
   build() {
@@ -82,13 +84,20 @@ export class KakuroBoard {
       b.addEventListener("click", () => this.input(k + 1));
       return b;
     });
+    const notes = document.createElement("button");
+    notes.type = "button";
+    notes.className = "key wide";
+    notes.textContent = "✎ Notes";
+    notes.title = "Noter des chiffres possibles (touche N)";
+    notes.addEventListener("click", () => { this.notesMode = !this.notesMode; this.render(); });
+    this.notesBtn = notes;
     const erase = document.createElement("button");
     erase.type = "button";
-    erase.className = "key wide2";
+    erase.className = "key wide";
     erase.textContent = "Effacer";
     erase.addEventListener("click", () => this.input(0));
     this.pad.className = "pad pad-9";
-    this.pad.replaceChildren(this.help, ...digits, erase);
+    this.pad.replaceChildren(this.help, ...digits, notes, erase);
   }
 
   input(d) {
@@ -96,8 +105,30 @@ export class KakuroBoard {
     const [r, c] = this.sel;
     const k = `${r},${c}`;
     if (this.locked.has(k)) return;
-    this.values[r][c] = d && this.values[r][c] === d ? 0 : d;
     this.checked.delete(k);
+    // Mode notes : on coche / décoche un chiffre possible, sans avancer
+    if (d && this.notesMode && !this.values[r][c]) {
+      this.notes[r][c] ^= 1 << d;
+      this.render();
+      this.ctx.onChange();
+      return;
+    }
+    if (!d && !this.values[r][c]) {
+      this.notes[r][c] = 0;
+      this.render();
+      this.ctx.onChange();
+      return;
+    }
+    this.values[r][c] = d && this.values[r][c] === d ? 0 : d;
+    if (this.values[r][c]) {
+      this.notes[r][c] = 0;
+      // Le chiffre posé disparaît des notes de ses deux suites
+      const runs = this.runOf[k] || {};
+      for (const id of [runs.right, runs.down]) {
+        if (id == null) continue;
+        for (const [rr, cc] of this.p.runs[id].cells) this.notes[rr][cc] &= ~(1 << d);
+      }
+    }
     // Avance dans la suite horizontale après une saisie
     if (d) {
       const next = this.cells[`${r},${c + 1}`] ? [r, c + 1] : null;
@@ -110,6 +141,7 @@ export class KakuroBoard {
   key(e) {
     if (/^[1-9]$/.test(e.key)) { this.input(Number(e.key)); return true; }
     if (["Backspace", "Delete", "0"].includes(e.key)) { this.input(0); return true; }
+    if (e.key === "n" || e.key === "N") { this.notesMode = !this.notesMode; this.render(); return true; }
     const mv = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
     if (mv && this.sel) {
       let [r, c] = this.sel;
@@ -134,13 +166,17 @@ export class KakuroBoard {
       const [r, c] = k.split(",").map(Number);
       const v = this.values[r][c];
       const runs = this.runOf[k] || {};
-      b.textContent = v || "";
+      const n = this.notes[r][c];
+      if (v) b.textContent = v;
+      else if (n) b.innerHTML = `<span class="notes">${Array.from({ length: 9 }, (_, i) => `<i>${n & (1 << (i + 1)) ? i + 1 : ""}</i>`).join("")}</span>`;
+      else b.textContent = "";
       b.classList.toggle("sel", k === selKey);
       b.classList.toggle("peer", k !== selKey && ((selRuns.right != null && runs.right === selRuns.right) || (selRuns.down != null && runs.down === selRuns.down)));
       b.classList.toggle("given", this.locked.has(k));
       b.classList.toggle("err", live.has(k) || this.checked.has(k));
       b.setAttribute("aria-label", `Case ligne ${r}, colonne ${c}${v ? `, ${v}` : ", vide"}`);
     }
+    this.notesBtn.setAttribute("aria-pressed", String(this.notesMode));
     // Aide : combinaisons possibles pour les suites de la case choisie
     const showCombos = this.ctx.prefs().combos;
     this.help.hidden = !showCombos || !this.sel;
@@ -188,6 +224,7 @@ export class KakuroBoard {
     }
     const [r, c] = target;
     this.values[r][c] = this.p.solution[r][c];
+    this.notes[r][c] = 0;
     this.locked.add(`${r},${c}`);
     this.checked.delete(`${r},${c}`);
     this.sel = target;
@@ -197,6 +234,7 @@ export class KakuroBoard {
 
   reveal() {
     this.values = this.p.solution.map((r) => r.slice());
+    this.notes = this.notes.map((r) => r.map(() => 0));
     this.checked.clear();
     this.render();
   }

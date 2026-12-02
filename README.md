@@ -6,13 +6,14 @@ Des grilles de jeux de réflexion à l’infini : **sudoku**, **kakuro**, **logi
 
 - **Sudoku** (Facile, Moyen, Difficile, Expert) :
   - grille 9×9 à **solution unique**, de 40 chiffres donnés en Facile à 23 en Expert ;
-  - pavé 1 à 9 avec le nombre de chiffres restants, mode **Notes** (petits chiffres), effacement ;
+  - pavé 1 à 9 avec le nombre de chiffres restants, mode **✎ Notes** (chiffres possibles en petit), effacement ;
   - la ligne, la colonne et le bloc de la case choisie sont surlignés, ainsi que les chiffres identiques ;
   - un chiffre posé disparaît des notes voisines.
 - **Kakuro** (Facile 5×5, Moyen 7×7, Difficile 9×9) :
   - motif symétrique, pas de suite d’une seule case, toutes les cases blanches se touchent ;
   - grille à **solution unique** : si une autre solution existe, un chiffre est offert là où elles diffèrent (case en gras) ;
-  - aide aux **combinaisons** : pour la case choisie, « → 16 en 2 : 79 » (désactivable).
+  - aide aux **combinaisons** : pour la case choisie, « → 16 en 2 : 79 » (désactivable) ;
+  - mode **✎ Notes** : chiffres possibles en petit ; un chiffre posé disparaît des notes de ses deux suites.
 - **Logigramme** (Facile 3×3, Moyen 4×3, Difficile 4×4, Expert 5×4) :
   - prénoms, puis animaux, boissons, villes, sports, métiers, couleurs, desserts, âges…
   - indices de quatre sortes : « Emma boit du thé », « Léa n’a pas de chat », « La personne qui fait du judo est plus jeune que Hugo », « Paul habite à Lyon ou a un chien » ;
@@ -23,7 +24,17 @@ Des grilles de jeux de réflexion à l’infini : **sudoku**, **kakuro**, **logi
   - un dictionnaire de plus de 300 mots, chacun avec une définition simple (Facile, Moyen) et une plus subtile (Difficile) ;
   - les cases définitions portent un numéro et une flèche (▸ horizontal, ▾ vertical), la définition de la case choisie s’affiche au-dessus de la grille ;
   - lettres offertes : 25 % en Facile, 10 % en Moyen, aucune en Difficile ;
-  - clavier AZERTY à l’écran, ou clavier physique (les accents sont ignorés). Toucher deux fois une case change de sens.
+  - clavier AZERTY à l’écran, ou clavier physique (les accents sont ignorés). Toucher deux fois une case change de sens ;
+  - mode **✎ Notes** : jusqu’à 6 lettres possibles par case, en petit. Au clavier physique, **Maj + lettre** ajoute ou retire une lettre possible sans changer de mode.
+
+## Les notes (valeurs possibles)
+
+Au sudoku, au kakuro et aux mots fléchés, le bouton **✎ Notes** fait passer la saisie en mode brouillon : chaque chiffre ou lettre tapé est ajouté (ou retiré, si on le retape) aux possibilités de la case, affichées en petit. On peut en mettre autant qu’on veut au sudoku et au kakuro (1 à 9), jusqu’à 6 lettres aux mots fléchés.
+
+- Raccourcis : touche **N** au sudoku et au kakuro, **Maj + lettre** aux mots fléchés.
+- **Effacer** sur une case vide vide ses notes.
+- Poser la vraie valeur efface les notes de la case, et (sudoku, kakuro) retire ce chiffre des notes voisines.
+- Les notes sont gardées avec la partie et apparaissent dans l’export **Ma partie**.
 
 ## Le cadre commun
 
@@ -33,14 +44,14 @@ Des grilles de jeux de réflexion à l’infini : **sudoku**, **kakuro**, **logi
 - **Solution** : affiche tout ; la grille ne compte alors pas dans les scores.
 - **Victoire** détectée automatiquement, avec le temps et le nombre d’indices, et une pluie de confettis.
 - **Reprise** : la partie en cours de chaque jeu est gardée, même après fermeture du navigateur.
-- **Clavier** : chiffres, lettres, flèches, retour arrière ; `N` bascule les notes au sudoku.
+- **Clavier** : chiffres, lettres, flèches, retour arrière ; `N` bascule les notes au sudoku et au kakuro, `Maj + lettre` note une lettre aux mots fléchés.
 
 ## Récupérer la grille (SVG / PNG)
 
 Le bouton **SVG / PNG** ouvre un aperçu et propose trois contenus :
 
 - **Grille vierge** : à imprimer pour jouer sur papier ;
-- **Ma partie** : la grille avec ce qui a déjà été rempli ;
+- **Ma partie** : la grille avec ce qui a déjà été rempli, notes comprises ;
 - **Solution** : la grille complétée (et le tableau réponse pour le logigramme).
 
 Le SVG est dessiné à partir des données de la grille (net à toutes les tailles, idéal pour l’impression) ; le PNG est le même dessin en haute définition (2×). Les indices du logigramme et les définitions des mots fléchés sont inclus sous la grille. Nom de fichier : `gamehub-sudoku-moyen-solution-2026-12-03.png`.
@@ -133,9 +144,9 @@ js/games/logigramme.js        catégories, indices, solveur, minimisation, véri
 js/games/mots-fleches.js      placement des mots croisés, cases définitions, numérotation
 js/games/dictionnaire.js      mots et définitions des mots fléchés
 js/boards/sudoku-board.js     plateau de sudoku : saisie, notes, surlignage
-js/boards/kakuro-board.js     plateau de kakuro : cases indices, combinaisons
+js/boards/kakuro-board.js     plateau de kakuro : cases indices, combinaisons, notes
 js/boards/logigramme-board.js plateau de logigramme : indices, grille ✗ / ✓, réponse
-js/boards/mots-fleches-board.js plateau de mots fléchés : définitions, clavier AZERTY
+js/boards/mots-fleches-board.js plateau de mots fléchés : définitions, clavier AZERTY, notes
 sw.js                         service worker : hors ligne, cache des polices
 manifest.webmanifest          installation sur l’écran d’accueil, raccourcis
 icons/                        icônes de l’appli et badge
@@ -145,6 +156,7 @@ Données du navigateur (`localStorage`) :
 
 ```
 gh:games    { sudoku | kakuro | logigramme | mots-fleches : { puzzle, level, progress, elapsed, hints, checks, done, revealed, startedAt } }
+            progress : { values, notes (masques de chiffres ou lettres possibles), locked } — logigramme : { marks, struck, hinted }
 gh:scores   [{ id, game, level, time (ms), hints, checks, createdAt }]  (200 au plus)
 gh:prefs    { keepScores, sound, liveErrors, autoCross, combos, exportMode, levels: { jeu: niveau } }
 ```

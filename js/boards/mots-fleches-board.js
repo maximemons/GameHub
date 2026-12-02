@@ -17,6 +17,8 @@ export class MotsFlechesBoard {
     this.p = puzzle;
     this.values = progress?.values?.map((r) => r.slice()) ||
       puzzle.grid.map((row) => row.map((cell) => (cell.t === "L" && cell.given ? cell.sol : "")));
+    this.notes = progress?.notes?.map((r) => r.slice()) || puzzle.grid.map((row) => row.map(() => ""));
+    this.notesMode = false;
     this.locked = new Set(progress?.locked || []);
     puzzle.grid.forEach((row, r) => row.forEach((cell, c) => cell.given && this.locked.add(`${r},${c}`)));
     this.word = puzzle.words[0];
@@ -27,7 +29,7 @@ export class MotsFlechesBoard {
   }
 
   progress() {
-    return { values: this.values, locked: [...this.locked] };
+    return { values: this.values, notes: this.notes, locked: [...this.locked] };
   }
 
   build() {
@@ -118,6 +120,15 @@ export class MotsFlechesBoard {
         row.append(b);
       });
       if (li === 2) {
+        const notes = document.createElement("button");
+        notes.type = "button";
+        notes.className = "key wide";
+        notes.textContent = "✎";
+        notes.title = "Notes : lettres possibles (ou Maj + lettre au clavier)";
+        notes.setAttribute("aria-label", "Mode notes");
+        notes.addEventListener("click", () => { this.notesMode = !this.notesMode; this.render(); });
+        this.notesBtn = notes;
+        row.append(notes);
         const del = document.createElement("button");
         del.type = "button";
         del.className = "key wide";
@@ -142,12 +153,22 @@ export class MotsFlechesBoard {
     this.render();
   }
 
-  type(ch) {
+  type(ch, asNote = false) {
     if (!this.sel || this.done) return;
     const [r, c] = this.sel;
     const k = `${r},${c}`;
+    // Notes : on ajoute / retire une lettre possible, sans avancer
+    if (asNote || this.notesMode) {
+      if (this.locked.has(k) || this.values[r][c]) return;
+      const cur = this.notes[r][c];
+      this.notes[r][c] = cur.includes(ch) ? cur.replace(ch, "") : [...cur + ch].sort().join("").slice(0, 6);
+      this.render();
+      this.ctx.onChange();
+      return;
+    }
     if (!this.locked.has(k)) {
       this.values[r][c] = ch;
+      this.notes[r][c] = "";
       this.checked.delete(k);
     }
     // Case suivante du mot
@@ -166,13 +187,15 @@ export class MotsFlechesBoard {
     const k = `${r},${c}`;
     if (this.values[r][c] && !this.locked.has(k)) {
       this.values[r][c] = "";
+    } else if (this.notes[r][c]) {
+      this.notes[r][c] = "";
     } else {
       const cs = cellsOf(this.word);
       const i = cs.findIndex(([rr, cc]) => rr === r && cc === c);
       if (i > 0) {
         this.sel = cs[i - 1];
         const [pr, pc] = this.sel;
-        if (!this.locked.has(`${pr},${pc}`)) this.values[pr][pc] = "";
+        if (!this.locked.has(`${pr},${pc}`)) { this.values[pr][pc] = ""; this.notes[pr][pc] = ""; }
       }
     }
     this.checked.delete(this.sel.join());
@@ -183,7 +206,7 @@ export class MotsFlechesBoard {
   key(e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
     const ch = e.key.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
-    if (/^[A-Z]$/.test(ch)) { this.type(ch); return true; }
+    if (/^[A-Z]$/.test(ch)) { this.type(ch, e.shiftKey); return true; }
     if (e.key === "Backspace" || e.key === "Delete") { this.erase(); return true; }
     if (e.key === " " || e.key === "Enter") {
       if (this.sel) this.select(this.sel[0], this.sel[1]);
@@ -216,15 +239,20 @@ export class MotsFlechesBoard {
     for (const [k, b] of Object.entries(this.cells)) {
       const [r, c] = k.split(",").map(Number);
       const v = this.values[r][c];
-      b.textContent = v;
+      const n = this.notes[r][c];
+      if (v) b.textContent = v;
+      else if (n) b.innerHTML = `<span class="mnotes">${n}</span>`;
+      else b.textContent = "";
       b.classList.toggle("sel", k === selKey);
       b.classList.toggle("peer", k !== selKey && inWord.has(k));
       b.classList.toggle("given", this.locked.has(k));
       b.classList.toggle("err", this.checked.has(k) || (live && !!v && v !== this.p.grid[r][c].sol));
     }
-    this.bar.innerHTML = this.word
+    this.notesBtn.setAttribute("aria-pressed", String(this.notesMode));
+    this.bar.classList.toggle("notes-on", this.notesMode);
+    this.bar.innerHTML = (this.notesMode ? `<span class="notes-tag">✎ Notes</span>` : "") + (this.word
       ? `<b>${this.word.n} ${this.word.dir === "right" ? "→" : "↓"}</b> ${escapeHTML(this.word.def)} <span class="len">(${this.word.len} lettres)</span>`
-      : "";
+      : "");
     for (const [n, li] of Object.entries(this.defItems)) {
       li.classList.toggle("on", Number(n) === this.word?.n);
       const w = this.p.words.find((x) => x.n === Number(n));
@@ -263,6 +291,7 @@ export class MotsFlechesBoard {
     if (!target) return false;
     const [r, c] = target;
     this.values[r][c] = this.p.grid[r][c].sol;
+    this.notes[r][c] = "";
     this.locked.add(`${r},${c}`);
     this.checked.delete(`${r},${c}`);
     this.sel = target;
@@ -273,6 +302,7 @@ export class MotsFlechesBoard {
 
   reveal() {
     this.values = this.p.grid.map((row) => row.map((cell) => (cell.t === "L" ? cell.sol : "")));
+    this.notes = this.notes.map((row) => row.map(() => ""));
     this.checked.clear();
     this.render();
   }
